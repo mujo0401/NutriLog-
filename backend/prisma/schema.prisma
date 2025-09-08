@@ -1,0 +1,239 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  passwordHash String @map("password_hash")
+  firstName String?  @map("first_name")
+  lastName  String?  @map("last_name")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Daily nutrition goals (optional)
+  dailyCalorieGoal Float? @map("daily_calorie_goal")
+  dailyProteinGoal Float? @map("daily_protein_goal")
+  dailyCarbGoal    Float? @map("daily_carb_goal")
+  dailyFatGoal     Float? @map("daily_fat_goal")
+
+  // User preferences
+  preferredUnits String @default("metric") @map("preferred_units") // metric, imperial
+  timezone       String @default("UTC")
+  
+  // Relationships
+  meals          Meal[]
+  favoriteFoods  UserFavoriteFood[]
+  recipes        Recipe[]
+  refreshTokens  RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model Food {
+  id   String @id @default(cuid())
+  fdcId String? @unique @map("fdc_id") // USDA FoodData Central ID
+  name  String
+  brand String?
+  
+  // Serving size information
+  servingSizeAmount Float  @map("serving_size_amount")
+  servingSizeUnit   String @map("serving_size_unit")
+  
+  // Nutrition per 100g
+  caloriesPer100g Float @map("calories_per_100g")
+  proteinPer100g  Float @map("protein_per_100g")
+  carbsPer100g    Float @map("carbs_per_100g")
+  fatPer100g      Float @map("fat_per_100g")
+  fiberPer100g    Float @map("fiber_per_100g")
+  sodiumPer100g   Float @map("sodium_per_100g") // in mg
+  sugarPer100g    Float @map("sugar_per_100g")
+  
+  // Additional nutritional information (optional)
+  saturatedFatPer100g   Float? @map("saturated_fat_per_100g")
+  transFatPer100g       Float? @map("trans_fat_per_100g")
+  cholesterolPer100g    Float? @map("cholesterol_per_100g") // in mg
+  potassiumPer100g      Float? @map("potassium_per_100g") // in mg
+  vitaminAPer100g       Float? @map("vitamin_a_per_100g") // in IU
+  vitaminCPer100g       Float? @map("vitamin_c_per_100g") // in mg
+  calciumPer100g        Float? @map("calcium_per_100g") // in mg
+  ironPer100g           Float? @map("iron_per_100g") // in mg
+
+  // Metadata
+  barcode     String?  @unique
+  isVerified  Boolean  @default(false) @map("is_verified")
+  createdBy   String?  @map("created_by") // User ID who created custom food
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relationships
+  mealItems     MealItem[]
+  favoritedBy   UserFavoriteFood[]
+  recipeItems   RecipeItem[]
+
+  @@map("foods")
+}
+
+enum MealType {
+  breakfast
+  lunch
+  dinner
+  snack
+
+  @@map("meal_type")
+}
+
+model Meal {
+  id       String   @id @default(cuid())
+  userId   String   @map("user_id")
+  mealType MealType @map("meal_type")
+  date     DateTime @db.Date
+  name     String?  // Optional meal name
+  
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  
+  // Relationships
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items MealItem[]
+
+  @@index([userId, date])
+  @@map("meals")
+}
+
+model MealItem {
+  id       String @id @default(cuid())
+  mealId   String @map("meal_id")
+  foodId   String @map("food_id")
+  quantity Float
+  unit     String
+  
+  // For package-based portions
+  packageSize Float? @map("package_size")
+  packageUnit String? @map("package_unit")
+  
+  // Nutritional snapshot (calculated at time of creation)
+  caloriesConsumed Float  @map("calories_consumed")
+  proteinConsumed  Float  @map("protein_consumed")
+  carbsConsumed    Float  @map("carbs_consumed")
+  fatConsumed      Float  @map("fat_consumed")
+  fiberConsumed    Float  @map("fiber_consumed")
+  sodiumConsumed   Float  @map("sodium_consumed")
+  sugarConsumed    Float  @map("sugar_consumed")
+  
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  // Relationships
+  meal Meal @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  food Food @relation(fields: [foodId], references: [id], onDelete: Restrict)
+
+  @@map("meal_items")
+}
+
+model UserFavoriteFood {
+  id       String   @id @default(cuid())
+  userId   String   @map("user_id")
+  foodId   String   @map("food_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food Food @relation(fields: [foodId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, foodId])
+  @@map("user_favorite_foods")
+}
+
+// Recipe functionality for future implementation
+model Recipe {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  servings    Int     @default(1)
+  prepTime    Int?    @map("prep_time") // in minutes
+  cookTime    Int?    @map("cook_time") // in minutes
+  
+  // Nutrition per serving (calculated)
+  caloriesPerServing Float @map("calories_per_serving")
+  proteinPerServing  Float @map("protein_per_serving")
+  carbsPerServing    Float @map("carbs_per_serving")
+  fatPerServing      Float @map("fat_per_serving")
+  
+  // Metadata
+  userId      String   @map("user_id")
+  isPublic    Boolean  @default(false) @map("is_public")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  // Relationships
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items RecipeItem[]
+
+  @@map("recipes")
+}
+
+model RecipeItem {
+  id       String @id @default(cuid())
+  recipeId String @map("recipe_id")
+  foodId   String @map("food_id")
+  quantity Float
+  unit     String
+  notes    String?
+  
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  // Relationships
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  food   Food   @relation(fields: [foodId], references: [id], onDelete: Restrict)
+
+  @@map("recipe_items")
+}
+
+// Nutrition goals tracking
+model NutritionGoal {
+  id     String @id @default(cuid())
+  userId String @map("user_id")
+  date   DateTime @db.Date
+  
+  calorieGoal Float @map("calorie_goal")
+  proteinGoal Float @map("protein_goal")
+  carbGoal    Float @map("carb_goal")
+  fatGoal     Float @map("fat_goal")
+  
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, date])
+  @@map("nutrition_goals")
+}
+
+// App settings and configurations
+model AppSetting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+  
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
