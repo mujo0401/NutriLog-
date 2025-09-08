@@ -4,26 +4,26 @@ import helmet from 'helmet';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+import session from 'express-session';
 import 'express-async-errors';
 
 // Config
-import { config } from '@/config';
-import { logger } from '@/utils/logger';
-import { prisma } from '@/utils/database';
+import { config } from './config/index';
+import { logger } from './utils/logger';
+import { prisma } from './utils/database';
+import passport from './config/passport';
 
 // Middleware
-import { errorHandler } from '@/middleware/errorHandler';
-import { requestLogger } from '@/middleware/requestLogger';
+import { errorHandler } from './middleware/errorHandler';
+import { requestLogger } from './middleware/requestLogger';
 
 // Routes
-import authRoutes from '@/routes/auth';
-import foodRoutes from '@/routes/foods';
-import mealRoutes from '@/routes/meals';
-import nutritionRoutes from '@/routes/nutrition';
-import recipeRoutes from '@/routes/recipes';
-
-// Documentation
-import { setupSwagger } from '@/utils/swagger';
+import authRoutes from './routes/auth';
+import oauthRoutes from './routes/oauth';
+import foodRoutes from './routes/foods';
+import mealRoutes from './routes/meals';
+import analyticsRoutes from './routes/analytics';
+import userRoutes from './routes/users';
 
 class Server {
   public app: express.Application;
@@ -33,7 +33,6 @@ class Server {
     this.initializeMiddleware();
     this.initializeRoutes();
     this.initializeErrorHandling();
-    this.setupSwagger();
   }
 
   private initializeMiddleware(): void {
@@ -69,6 +68,18 @@ class Server {
     this.app.use(express.urlencoded({ extended: true, limit: '10mb' }));
     this.app.use(cookieParser());
 
+    // Session middleware for OAuth
+    this.app.use(session({
+      secret: config.JWT_SECRET,
+      resave: false,
+      saveUninitialized: false,
+      cookie: { secure: false } // Set to true in production with HTTPS
+    }));
+
+    // Passport middleware
+    this.app.use(passport.initialize());
+    this.app.use(passport.session());
+
     // Request logging
     this.app.use(requestLogger);
   }
@@ -88,10 +99,11 @@ class Server {
     const apiRouter = express.Router();
     
     apiRouter.use('/auth', authRoutes);
+    apiRouter.use('/auth', oauthRoutes);
     apiRouter.use('/foods', foodRoutes);
     apiRouter.use('/meals', mealRoutes);
-    apiRouter.use('/nutrition', nutritionRoutes);
-    apiRouter.use('/recipes', recipeRoutes);
+    apiRouter.use('/analytics', analyticsRoutes);
+    apiRouter.use('/users', userRoutes);
 
     this.app.use(config.API_PREFIX, apiRouter);
 
@@ -117,10 +129,6 @@ class Server {
 
   private initializeErrorHandling(): void {
     this.app.use(errorHandler);
-  }
-
-  private setupSwagger(): void {
-    setupSwagger(this.app);
   }
 
   public async start(): Promise<void> {

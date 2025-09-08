@@ -19,6 +19,10 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  // OAuth fields
+  googleId         String?  @unique @map("google_id")
+  isEmailVerified  Boolean  @default(false) @map("is_email_verified")
+
   // Daily nutrition goals (optional)
   dailyCalorieGoal Float? @map("daily_calorie_goal")
   dailyProteinGoal Float? @map("daily_protein_goal")

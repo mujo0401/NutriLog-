@@ -1,20 +1,20 @@
-import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 
 // Pages
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import MealsPage from './pages/MealsPage';
-import ProfilePage from './pages/ProfilePage';
-import AnalyticsPage from './pages/AnalyticsPage';
+import LoginPage from './pages/LoginPage.tsx';
+import RegisterPage from './pages/RegisterPage.tsx';
+import { AuthCallback } from './pages/AuthCallback.tsx';
+import DashboardPage from './pages/DashboardPage.tsx';
+import MealsPage from './pages/MealsPage.tsx';
+import ProfilePage from './pages/ProfilePage.tsx';
+import AnalyticsPage from './pages/AnalyticsPage.tsx';
 
 // Components
-import Layout from './components/Layout/Layout';
-import ProtectedRoute from './components/Auth/ProtectedRoute';
+import Layout from './components/Layout/Layout.tsx';
+import ProtectedRoute from './components/Auth/ProtectedRoute.tsx';
 
 // Store
 import { useAppStore } from './store';
@@ -32,6 +32,9 @@ const queryClient = new QueryClient({
 
 function App() {
   const isAuthenticated = useAppStore(state => state.isAuthenticated);
+  const user = useAppStore(state => state.user);
+  
+  console.log('App render - isAuthenticated:', isAuthenticated, 'user:', user?.email);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -75,6 +78,7 @@ function App() {
                 isAuthenticated ? <Navigate to="/dashboard" replace /> : <RegisterPage />
               }
             />
+            <Route path="/auth/callback" element={<AuthCallback />} />
 
             {/* Protected Routes */}
             <Route

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { User, Meal, Food, NutritionTotals, DailyNutrition } from '@/types';
+import { User, Meal, Food, DailyNutrition } from '@/types';
 import { format } from 'date-fns';
-import { calculateMealNutrition, calculateDailyTotals } from '@/utils/nutrition';
+import { calculateDailyTotals } from '@/utils/nutrition';
 
 interface AppState {
   // Authentication

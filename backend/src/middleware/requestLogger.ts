@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { logger, generateRequestId } from '@/utils/logger';
+import { logger, generateRequestId } from '../utils/logger';
 
 // Extend Request interface to include requestId
 declare global {

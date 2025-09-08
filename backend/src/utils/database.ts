@@ -1,6 +1,13 @@
 import { PrismaClient } from '@prisma/client';
-import { config } from '@/config';
-import { logger } from './logger';
+import { config } from '../config/index';
+
+// Simple logger fallback
+const logger = {
+  info: (message: string, ...args: any[]) => console.log(`[INFO] ${message}`, ...args),
+  error: (message: string, ...args: any[]) => console.error(`[ERROR] ${message}`, ...args),
+  debug: (message: string, ...args: any[]) => console.log(`[DEBUG] ${message}`, ...args),
+  warn: (message: string, ...args: any[]) => console.warn(`[WARN] ${message}`, ...args),
+};
 
 // Extend Prisma Client with soft delete functionality if needed
 class ExtendedPrismaClient extends PrismaClient {
@@ -32,19 +39,14 @@ class ExtendedPrismaClient extends PrismaClient {
 // Create singleton instance
 export const prisma = new ExtendedPrismaClient();
 
-// Error handling for unhandled promise rejections
-prisma.$on('error', (event) => {
-  logger.error('Prisma error:', event);
-});
+// Graceful shutdown handler
+const handleShutdown = async () => {
+  await disconnectDatabase();
+  process.exit(0);
+};
 
-// Query logging in development
-if (config.IS_DEVELOPMENT) {
-  prisma.$on('query', (event) => {
-    logger.debug(`Query: ${event.query}`);
-    logger.debug(`Params: ${event.params}`);
-    logger.debug(`Duration: ${event.duration}ms`);
-  });
-}
+process.on('SIGINT', handleShutdown);
+process.on('SIGTERM', handleShutdown);
 
 // Health check function
 export async function checkDatabaseHealth(): Promise<boolean> {
@@ -59,7 +61,7 @@ export async function checkDatabaseHealth(): Promise<boolean> {
 
 // Transaction helper
 export async function withTransaction<T>(
-  callback: (tx: Omit<ExtendedPrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use'>) => Promise<T>
+  callback: (tx: Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>) => Promise<T>
 ): Promise<T> {
   return await prisma.$transaction(callback);
 }
